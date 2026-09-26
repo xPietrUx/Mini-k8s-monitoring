@@ -226,11 +226,12 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "app_io_latency_seconds",
+          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(app_io_latency_seconds_bucket[5m])))",
+          "legendFormat": "p95 {{operation}}",
           "refId": "A"
         }
       ],
-      "title": "I/O Latency",
+      "title": "I/O Latency (p95)",
       "type": "timeseries"
     },
     {

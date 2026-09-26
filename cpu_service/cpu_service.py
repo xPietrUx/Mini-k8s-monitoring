@@ -4,14 +4,19 @@ import os
 from flask import Flask, jsonify
 import threading
 import psutil
-from prometheus_client import start_http_server, Gauge, Counter
+from prometheus_client import start_http_server, Gauge, Counter, Histogram
 
 app = Flask(__name__)
 
 # Metryki Prometheus
 CPU_LOAD = Gauge("app_cpu_load_percent", "Aktualny poziom obciążenia CPU")
 API_REQUESTS = Counter("app_requests_total", "Liczba żądań API", ["endpoint", "status"])
-PROCESS_TIME = Gauge("app_process_time_seconds", "Czas przetwarzania")
+# Histogram zamiast Gauge: zachowuje rozkład czasów (p50/p95 przez histogram_quantile)
+PROCESS_TIME = Histogram(
+    "app_process_time_seconds",
+    "Czas przetwarzania",
+    buckets=(0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0, 10.0),
+)
 
 # Start serwera metryk Prometheus na porcie 8000
 start_http_server(8000)
@@ -55,7 +60,7 @@ def process_data():
         x += i
 
     process_time = time.time() - start_time
-    PROCESS_TIME.set(process_time)
+    PROCESS_TIME.observe(process_time)
 
     # Sporadyczne błędy
     if random.random() < 0.05:  # 5% szans na błąd

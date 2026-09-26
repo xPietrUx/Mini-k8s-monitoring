@@ -16,10 +16,12 @@ const ioOperationsCounter = new promClient.Counter({
   registers: [register],
 });
 
-const ioLatencyGauge = new promClient.Gauge({
+// Histogram zamiast Gauge: zachowuje rozkład czasów (p50/p95 przez histogram_quantile)
+const ioLatencyHistogram = new promClient.Histogram({
   name: 'app_io_latency_seconds',
   help: 'Czas wykonania operacji I/O',
   labelNames: ['operation'],
+  buckets: [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
   registers: [register],
 });
 
@@ -53,7 +55,7 @@ app.get('/api/write', async (req, res) => {
 
     // Rejestruj metryki
     const latency = (Date.now() - startTime) / 1000;
-    ioLatencyGauge.set({ operation: 'write' }, latency);
+    ioLatencyHistogram.observe({ operation: 'write' }, latency);
     ioOperationsCounter.inc({ operation: 'write', status: 'success' });
     apiRequestsCounter.inc({ endpoint: '/api/write', status: 'success' });
 
@@ -89,7 +91,7 @@ app.get('/api/read', async (req, res) => {
 
     // Rejestruj metryki
     const latency = (Date.now() - startTime) / 1000;
-    ioLatencyGauge.set({ operation: 'read' }, latency);
+    ioLatencyHistogram.observe({ operation: 'read' }, latency);
     ioOperationsCounter.inc({ operation: 'read', status: 'success' });
     apiRequestsCounter.inc({ endpoint: '/api/read', status: 'success' });
 
@@ -138,7 +140,7 @@ function simulateBackgroundIO() {
 
       // Rejestruj metryki
       const latency = (Date.now() - startTime) / 1000;
-      ioLatencyGauge.set({ operation }, latency);
+      ioLatencyHistogram.observe({ operation }, latency);
       ioOperationsCounter.inc({ operation, status: 'success' });
       console.log(`Operacja I/O w tle: ${operation}, czas: ${latency}s`);
     } catch (error) {

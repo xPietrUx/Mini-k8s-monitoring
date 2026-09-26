@@ -13,11 +13,39 @@ spec:
       labels:
         app: grafana
     spec:
+      # grafana/grafana image runs as UID 472 with GID 0; this follows the
+      # securityContext from Grafana's own Kubernetes install docs
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 472
+        fsGroup: 472
+        supplementalGroups:
+          - 0
       containers:
         - name: grafana
           image: grafana/grafana:8.5.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
           ports:
             - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
           env:
             - name: GF_SECURITY_ADMIN_PASSWORD
               valueFrom:
